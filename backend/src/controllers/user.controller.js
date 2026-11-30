@@ -1,5 +1,7 @@
+import { genToken } from "../middleware/auth.middleware.js";
 import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
 const registerUser = async (req, res) => {
     try {
@@ -28,8 +30,11 @@ const registerUser = async (req, res) => {
             password: hashedPassword
         });
 
+        const token = genToken(newUser);
+
         await newUser.save();
         return res.status(201).json({
+            token,
             user: {
                 id: newUser._id,
                 name: newUser.name,
@@ -43,4 +48,63 @@ const registerUser = async (req, res) => {
 }
 
 
-export {registerUser};
+const loginUser = async (req, res) => {
+    try {
+        const {email,password} = req.body;
+        if(!email || !password){
+            return res.status(400).json({message:"All fields are required"});
+        }
+
+        const user = await User.findOne({email});
+        if(!user){
+            return res.status(400).json({message:"Invalid email or password"});
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+        if(!isMatch){
+            return res.status(400).json({message:"Invalid email or password"});
+        }
+
+        const token = genToken(user);
+
+        return res.status(200).json({
+            token,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email
+            },
+            message:"User logged in successfully"
+        });
+
+    } catch (error) {
+        return res.status(500).json({message:"Internal server error"});
+    }
+}
+
+    const getUserProfile = async (req, res) => {
+        try {
+            // on the basis of token 
+            const token = req.headers.authorization.split(" ")[1];
+            const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
+            const userId = decodedToken.id;
+            const user = await User.findById(userId).select("-password");
+            return res.status(200).json({user});
+        } catch (error) {
+            return res.status(500).json({message:"Internal server error"});
+        }
+    }
+
+
+    const logoutUser = async (req, res) => {
+        try {
+            // on the basis of token we have to revoke the token or delete the token from the client side
+            
+            return res.status(200).json({message:"User logged out successfully"});
+        } catch (error) {
+            return res.status(500).json({message:"Internal server error"});
+        }
+    }
+
+
+export {registerUser, loginUser, getUserProfile};
