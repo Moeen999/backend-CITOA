@@ -1,4 +1,5 @@
 import { genToken } from "../middleware/auth.middleware.js";
+import BlacklistedToken from "../models/blacklistedTokens.js";
 import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -86,6 +87,17 @@ const loginUser = async (req, res) => {
         try {
             // on the basis of token 
             const token = req.headers.authorization.split(" ")[1];
+
+            if(!token){
+                return res.status(400).json({message:"Token is required"});
+            }
+
+            await BlacklistedToken.findOne({token}).then((blacklistedToken) => {
+                if(blacklistedToken){
+                    return res.status(401).json({message:"Token is blacklisted"});
+                }
+            });
+
             const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
             const userId = decodedToken.id;
             const user = await User.findById(userId).select("-password");
@@ -98,8 +110,11 @@ const loginUser = async (req, res) => {
 
     const logoutUser = async (req, res) => {
         try {
-            // on the basis of token we have to revoke the token or delete the token from the client side
-            
+            const token = req.headers.authorization.split(" ")[1];
+            if(!token){
+                return res.status(400).json({message:"Token is required"});
+            }
+             await BlacklistedToken.create({token});
             return res.status(200).json({message:"User logged out successfully"});
         } catch (error) {
             return res.status(500).json({message:"Internal server error"});
@@ -107,4 +122,4 @@ const loginUser = async (req, res) => {
     }
 
 
-export {registerUser, loginUser, getUserProfile};
+export {registerUser, loginUser, getUserProfile, logoutUser};
