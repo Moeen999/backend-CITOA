@@ -2,10 +2,12 @@ import express from "express"
 import dotenv from "dotenv"
 import connectDB from "./configs/db.js"
 import userRouter from "./src/routes/user.routes.js"
+import cookieParser from "cookie-parser"
 dotenv.config()
 
 const app = express()
 app.use(express.json())
+app.use(cookieParser())
 app.use("/api/users", userRouter)  //todo localhost:3000/api/users
 
 connectDB()
